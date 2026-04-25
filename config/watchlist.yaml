@@ -53,6 +53,15 @@ series:
   - name: "Batman"
     url: "https://leagueofcomicgeeks.com/comics/series/186408/batman"
     priority: regular
+  - name: "Fireborn"
+    url: "https://leagueofcomicgeeks.com/comics/series/205126/fireborn"
+    priority: regular
+  - name: "Battle Beast"
+    url: "https://leagueofcomicgeeks.com/comics/series/183093/invincible-universe-battle-beast"
+    priority: regular
+  - name: "Lost Fantasy"
+    url: "https://leagueofcomicgeeks.com/comics/series/185296/lost-fantasy"
+    priority: regular
 
   # Crossovers / occasional
   - name: "Batman/Deadpool"
@@ -69,14 +78,14 @@ series:
     priority: occasional
 
 artists:
-  # - name: "Dan Mora"
-  #   url: "https://leagueofcomicgeeks.com/people/9286/dan-mora/comics"
+  - name: "Dan Mora"
+    url: "https://leagueofcomicgeeks.com/people/9286/dan-mora/comics"
   - name: "Dan Quintana"
     url: "https://leagueofcomicgeeks.com/people/32086/dan-quintana/comics"
   - name: "John Giang"
     url: "https://leagueofcomicgeeks.com/people/32333/john-giang/comics"
-  # - name: "Jim Lee"
-  #   url: "https://leagueofcomicgeeks.com/people/258/jim-lee/comics"
+  - name: "Jim Lee"
+    url: "https://leagueofcomicgeeks.com/people/258/jim-lee/comics"
   - name: "Clayton Crain"
     url: "https://leagueofcomicgeeks.com/people/1310/clayton-crain/comics"
   - name: "KyuYong Eom"
@@ -93,5 +102,15 @@ artists:
     url: "https://leagueofcomicgeeks.com/people/2400/dexter-soy/comics"
   - name: "Mario Foccillo"
     url: "https://leagueofcomicgeeks.com/people/49957/mario-foccillo/comics"
-
-    # talavera
+  - name: "Ivan Talavera"
+    url: "https://leagueofcomicgeeks.com/people/54445/ivan-talavera/comics"
+  - name: "Peach Momoko"
+    url: "https://leagueofcomicgeeks.com/people/31116/peach-momoko/comics"
+  - name: "Peach Momoko"
+    url: "https://leagueofcomicgeeks.com/people/31116/peach-momoko/comics"
+  - name: "Bill Sienkiewicz"
+    url: "https://leagueofcomicgeeks.com/people/1335/bill-sienkiewicz/comics"
+  - name: "Zoe Lacchei"
+    url: "https://leagueofcomicgeeks.com/people/40804/zoe-lacchei/comics"
+  - name: "Mark Brooks"
+    url: "https://leagueofcomicgeeks.com/people/1370/mark-brooks/comics"
