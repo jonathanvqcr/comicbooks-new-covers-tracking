@@ -86,6 +86,7 @@ export const api = {
   syncSeries: () => post<SyncNowResponse>('/admin/sync-now/series'),
   syncReprints: () => post<SyncNowResponse>('/admin/sync-now/reprints'),
   syncArtists: () => post<SyncNowResponse>('/admin/sync-now/artists'),
+  publishToVercel: () => post<SyncNowResponse>('/admin/publish'),
   getSyncLogs: (): Promise<SyncLogRead[]> =>
     isStatic()
       ? getStatic<SyncLogRead>('sync-info.json').then(d => [d])

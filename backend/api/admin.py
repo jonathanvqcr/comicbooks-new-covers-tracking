@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+import os
+import subprocess
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import List
@@ -8,6 +10,11 @@ from backend.models import SyncLog
 from backend.schemas import SyncNowResponse, SyncLogRead
 
 router = APIRouter()
+
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_PYTHON = os.path.join(_PROJECT_ROOT, "backend", ".venv", "bin", "python3")
+_NODE = os.path.expanduser("~/.nvm/versions/node/v22.12.0/bin/node")
+_VERCEL = os.path.expanduser("~/.nvm/versions/node/v22.12.0/bin/vercel")
 
 
 @router.post("/admin/sync-now", response_model=SyncNowResponse)
@@ -36,6 +43,49 @@ def sync_now_artists():
     from backend.scheduler import trigger_sync_artists_now
     job_id = trigger_sync_artists_now()
     return SyncNowResponse(message="Artists sync triggered", job_id=job_id)
+
+
+@router.post("/admin/publish")
+def publish_to_vercel():
+    """Export static data, commit, and deploy to Vercel. Runs synchronously (~60s)."""
+    try:
+        # 1. Export static JSON files
+        r = subprocess.run(
+            [_PYTHON, "backend/scripts/export_static.py"],
+            cwd=_PROJECT_ROOT, capture_output=True, text=True, timeout=60
+        )
+        if r.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"Export failed: {r.stderr}")
+
+        # 2. Stage data files
+        subprocess.run(
+            ["git", "add", "frontend/public/data/", "config/watchlist.yaml"],
+            cwd=_PROJECT_ROOT, check=True
+        )
+
+        # 3. Commit only if there are staged changes
+        diff = subprocess.run(
+            ["git", "diff", "--staged", "--quiet"],
+            cwd=_PROJECT_ROOT
+        )
+        if diff.returncode != 0:
+            subprocess.run(
+                ["git", "commit", "-m", "chore: update static data"],
+                cwd=_PROJECT_ROOT, check=True
+            )
+
+        # 4. Deploy to Vercel
+        r = subprocess.run(
+            [_NODE, _VERCEL, "--prod", "--yes"],
+            cwd=_PROJECT_ROOT, capture_output=True, text=True, timeout=180
+        )
+        if r.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"Vercel deploy failed: {r.stderr}")
+
+        return SyncNowResponse(message="Published to Vercel ✓", job_id="publish")
+
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail="Publish timed out")
 
 
 @router.get("/admin/sync-log", response_model=List[SyncLogRead])

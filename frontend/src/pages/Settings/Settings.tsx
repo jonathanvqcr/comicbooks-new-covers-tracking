@@ -29,6 +29,8 @@ export default function Settings() {
   const [saveMsg, setSaveMsg] = useState('')
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
+  const [publishing, setPublishing] = useState(false)
+  const [publishMsg, setPublishMsg] = useState('')
 
   useEffect(() => {
     if (settings) {
@@ -54,6 +56,20 @@ export default function Settings() {
       setSaveMsg('Failed to save settings')
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handlePublish() {
+    setPublishing(true)
+    setPublishMsg('')
+    try {
+      const r = await api.publishToVercel()
+      setPublishMsg(r.message)
+      setTimeout(() => setPublishMsg(''), 5000)
+    } catch {
+      setPublishMsg('Publish failed')
+    } finally {
+      setPublishing(false)
     }
   }
 
@@ -185,11 +201,23 @@ export default function Settings() {
           <button
             className={styles.btnSecondary}
             onClick={handleSync}
-            disabled={syncing}
+            disabled={syncing || publishing}
           >
             {syncing ? '🔄 Syncing…' : '🔄 Sync Now'}
           </button>
+          <button
+            className={styles.btnPrimary}
+            onClick={handlePublish}
+            disabled={publishing || syncing}
+          >
+            {publishing ? '🚀 Publishing…' : '🚀 Publish to Vercel'}
+          </button>
           {syncMsg && <span className={styles.successMsg}>{syncMsg}</span>}
+          {publishMsg && (
+            <span className={publishMsg.includes('failed') ? styles.errorMsg : styles.successMsg}>
+              {publishMsg}
+            </span>
+          )}
         </div>
       </section>
 
