@@ -65,6 +65,9 @@ series:
   - name: "Something Is Killing The Children"
     url: "https://leagueofcomicgeeks.com/comics/series/143315/something-is-killing-the-children"
     priority: regular
+  - name: "Odin"
+    url: "https://leagueofcomicgeeks.com/comics/series/207083/odin"
+    priority: regular
 
   # Crossovers / occasional
   - name: "Batman/Deadpool"
