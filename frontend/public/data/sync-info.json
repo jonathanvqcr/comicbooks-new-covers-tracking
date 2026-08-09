@@ -1,1 +1,1 @@
-{"id": 144, "job_name": "sync_releases", "status": "success", "records_fetched": 326, "records_inserted": 49, "error_message": null, "error_detail": null, "started_at": "2026-07-03T02:22:06", "finished_at": "2026-07-03T02:59:50.689638"}
+{"id": 147, "job_name": "sync_releases", "status": "success", "records_fetched": 303, "records_inserted": 0, "error_message": null, "error_detail": null, "started_at": "2026-08-09T03:38:23", "finished_at": "2026-08-09T04:12:11.433184"}
