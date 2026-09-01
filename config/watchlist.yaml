@@ -28,7 +28,13 @@ series:
   - name: "Absolute Green Arrow"
     url: "https://leagueofcomicgeeks.com/comics/series/193454/absolute-green-arrow"
     priority: coming_soon
-
+  - name: "Absolute Cassandra Cain"
+    url: "https://leagueofcomicgeeks.com/comics/series/213638/absolute-cassandra-cain-the-shadows-hand"
+    priority: coming_soon
+  - name: "Absolute Black Canary"
+    url: "https://leagueofcomicgeeks.com/comics/series/216459/absolute-black-canary"
+    priority: coming_soon
+  
   # DC Connected
   - name: "D.C. K.O."
     url: ""
@@ -41,14 +47,8 @@ series:
     priority: regular
 
   # Other regulars
-  - name: "White Sky"
-    url: "https://leagueofcomicgeeks.com/comics/series/201401/white-sky"
-    priority: regular
   - name: "DORC"
     url: "https://leagueofcomicgeeks.com/comics/series/201402/dorc"
-    priority: regular
-  - name: "Phantom of the Opera"
-    url: "https://leagueofcomicgeeks.com/comics/series/201089/universal-monsters-phantom-of-the-opera"
     priority: regular
   - name: "Batman"
     url: "https://leagueofcomicgeeks.com/comics/series/186408/batman"
@@ -56,17 +56,11 @@ series:
   - name: "Fireborn"
     url: "https://leagueofcomicgeeks.com/comics/series/205126/fireborn"
     priority: regular
-  - name: "Battle Beast"
-    url: "https://leagueofcomicgeeks.com/comics/series/183093/invincible-universe-battle-beast"
-    priority: regular
   - name: "Lost Fantasy"
     url: "https://leagueofcomicgeeks.com/comics/series/185296/lost-fantasy"
     priority: regular
   - name: "Something Is Killing The Children"
     url: "https://leagueofcomicgeeks.com/comics/series/143315/something-is-killing-the-children"
-    priority: regular
-  - name: "Odin"
-    url: "https://leagueofcomicgeeks.com/comics/series/207083/odin"
     priority: regular
 
   # Crossovers / occasional
@@ -88,8 +82,8 @@ artists:
     url: "https://leagueofcomicgeeks.com/people/9286/dan-mora/comics"
   - name: "Dan Quintana"
     url: "https://leagueofcomicgeeks.com/people/32086/dan-quintana/comics"
-  - name: "Jim Lee"
-    url: "https://leagueofcomicgeeks.com/people/258/jim-lee/comics"
+  - name: "Rachta Lin"
+    url: "https://leagueofcomicgeeks.com/people/42264/rachta-lin/comics"
   - name: "Seth Mann"
     url: "https://leagueofcomicgeeks.com/people/1257/seth-mann/comics"
   - name: "Clay Mann"
@@ -98,8 +92,6 @@ artists:
     url: "https://leagueofcomicgeeks.com/people/2400/dexter-soy/comics"
   - name: "Mario Foccillo"
     url: "https://leagueofcomicgeeks.com/people/49957/mario-foccillo/comics"
-  - name: "Zoe Lacchei"
-    url: "https://leagueofcomicgeeks.com/people/40804/zoe-lacchei/comics"
   - name: "Mark Brooks"
     url: "https://leagueofcomicgeeks.com/people/1370/mark-brooks/comics"
   - name: "Daniel Warren Johnson"
