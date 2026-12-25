@@ -59,6 +59,12 @@ async def _make_browser_context(playwright, headless: bool = True) -> tuple:
             "--no-sandbox",
             "--disable-dev-shm-usage",
             "--disable-blink-features=AutomationControlled",
+            "--disable-gpu",
+            "--disable-software-rasterizer",
+            "--disable-background-timer-throttling",
+            "--disable-renderer-backgrounding",
+            "--no-first-run",
+            "--no-zygote",
         ],
     )
     storage_state = _SESSION_PATH if os.path.exists(_SESSION_PATH) else None
