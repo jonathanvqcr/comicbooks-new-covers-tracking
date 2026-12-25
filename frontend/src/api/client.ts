@@ -14,9 +14,13 @@ import type {
 const BASE = '/api'
 const FORCE_STATIC = import.meta.env.VITE_STATIC_MODE === 'true'
 
+const IS_LOCAL = typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+
 function isStatic(): boolean {
   if (FORCE_STATIC) return true
-  return localStorage.getItem('comictracker_admin') === 'off'
+  if (IS_LOCAL) return false
+  return localStorage.getItem('comictracker_admin') !== 'on'
 }
 
 async function get<T>(path: string): Promise<T> {

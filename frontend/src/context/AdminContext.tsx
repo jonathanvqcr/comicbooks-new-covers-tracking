@@ -9,13 +9,16 @@ interface AdminContextType {
 
 const AdminContext = createContext<AdminContextType>({ isAdmin: false })
 
+const IS_LOCAL = typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
     if (FORCE_STATIC) return false
-    // Default to admin when running locally (backend present); only Vercel
-    // static deploys need the gate.
-    if (localStorage.getItem(STORAGE_KEY) !== 'off') return true
-    return false
+    // Local dev: always admin (live backend present)
+    if (IS_LOCAL) return true
+    // Vercel/prod: only admin if explicitly enabled via ?admin=on
+    return localStorage.getItem(STORAGE_KEY) === 'on'
   })
 
   useEffect(() => {
