@@ -34,6 +34,10 @@ series:
   - name: "Absolute Black Canary"
     url: "https://leagueofcomicgeeks.com/comics/series/216459/absolute-black-canary"
     priority: coming_soon
+  - name: "Absolute Justice"
+    url: "https://leagueofcomicgeeks.com/comics/series/221037/absolute-justice"
+    priority: coming_soon
+
   
   # DC Connected
   - name: "D.C. K.O."
@@ -53,8 +57,8 @@ series:
   - name: "Batman"
     url: "https://leagueofcomicgeeks.com/comics/series/186408/batman"
     priority: regular
-  - name: "Fireborn"
-    url: "https://leagueofcomicgeeks.com/comics/series/205126/fireborn"
+  - name: "Chaintaka"
+    url: "https://leagueofcomicgeeks.com/comics/series/215501/chainkata"
     priority: regular
   - name: "Lost Fantasy"
     url: "https://leagueofcomicgeeks.com/comics/series/185296/lost-fantasy"
@@ -64,35 +68,25 @@ series:
     priority: regular
 
   # Crossovers / occasional
-  - name: "Batman/Deadpool"
-    url: ""
-    priority: occasional
-  - name: "Deadpool/Batman"
-    url: ""
-    priority: occasional
-  - name: "Superman/Spider-Man"
-    url: ""
-    priority: occasional
-  - name: "Spider-Man/Superman"
-    url: ""
-    priority: occasional
+  # - name: "Batman/Deadpool"
+  #   url: ""
 
 artists:
   - name: "Dan Mora"
     url: "https://leagueofcomicgeeks.com/people/9286/dan-mora/comics"
-  - name: "Dan Quintana"
-    url: "https://leagueofcomicgeeks.com/people/32086/dan-quintana/comics"
   - name: "Rachta Lin"
     url: "https://leagueofcomicgeeks.com/people/42264/rachta-lin/comics"
   - name: "Seth Mann"
     url: "https://leagueofcomicgeeks.com/people/1257/seth-mann/comics"
   - name: "Clay Mann"
     url: "https://leagueofcomicgeeks.com/people/703/clay-mann/comics"
-  - name: "Dexter Soy"
-    url: "https://leagueofcomicgeeks.com/people/2400/dexter-soy/comics"
   - name: "Mario Foccillo"
     url: "https://leagueofcomicgeeks.com/people/49957/mario-foccillo/comics"
   - name: "Mark Brooks"
     url: "https://leagueofcomicgeeks.com/people/1370/mark-brooks/comics"
   - name: "Daniel Warren Johnson"
     url: "https://leagueofcomicgeeks.com/people/9984/daniel-warren-johnson/comics"
+  - name: "Yasmine Putri"
+    url: "https://leagueofcomicgeeks.com/people/11362/yasmine-putri/comics"
+  - name: "Jomboy Meyers"
+    url: "https://leagueofcomicgeeks.com/people/2312/jonboy-meyers/comics"
