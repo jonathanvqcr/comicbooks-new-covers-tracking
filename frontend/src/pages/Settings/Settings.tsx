@@ -33,6 +33,11 @@ export default function Settings() {
   const [loginMsg, setLoginMsg] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [publishMsg, setPublishMsg] = useState('')
+  const [ciSession, setCiSession] = useState('')
+  const [cfClearance, setCfClearance] = useState('')
+  const [importingSession, setImportingSession] = useState(false)
+  const [importMsg, setImportMsg] = useState('')
+  const [showPasteForm, setShowPasteForm] = useState(false)
 
   useEffect(() => {
     if (settings) {
@@ -82,11 +87,36 @@ export default function Settings() {
       const r = await api.locgLogin()
       setLoginMsg(r.message)
       setTimeout(() => setLoginMsg(''), 5000)
-    } catch {
-      setLoginMsg('Login failed or timed out — try again')
-      setTimeout(() => setLoginMsg(''), 5000)
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Login failed'
+      if (msg.includes('408') || msg.includes('already open')) {
+        setLoginMsg('Chrome is already open — close it first, or use "Paste Cookies" below')
+      } else {
+        setLoginMsg('Login failed or timed out — use "Paste Cookies" below instead')
+      }
+      setShowPasteForm(true)
+      setTimeout(() => setLoginMsg(''), 8000)
     } finally {
       setLoggingIn(false)
+    }
+  }
+
+  async function handleImportSession(e: React.FormEvent) {
+    e.preventDefault()
+    if (!ciSession.trim() || !cfClearance.trim()) return
+    setImportingSession(true)
+    setImportMsg('')
+    try {
+      const r = await api.setSession(ciSession, cfClearance)
+      setImportMsg(r.message)
+      setCiSession('')
+      setCfClearance('')
+      setShowPasteForm(false)
+      setTimeout(() => setImportMsg(''), 6000)
+    } catch {
+      setImportMsg('Failed to save session — check that both values are correct')
+    } finally {
+      setImportingSession(false)
     }
   }
 
@@ -210,8 +240,37 @@ export default function Settings() {
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Data Sync</h2>
         <p className={styles.sectionDesc}>
-          LoCG data syncs automatically every Monday at 7am. If artist covers
-          are missing, refresh the LoCG session first, then sync.
+          LoCG data syncs automatically every Monday at 7am.
+        </p>
+        <div className={styles.syncRow}>
+          <button
+            className={styles.btnSecondary}
+            onClick={handleSync}
+            disabled={syncing || publishing}
+          >
+            {syncing ? '🔄 Syncing…' : '🔄 Sync Now'}
+          </button>
+          <button
+            className={styles.btnPrimary}
+            onClick={handlePublish}
+            disabled={publishing || syncing}
+          >
+            {publishing ? '🚀 Publishing…' : '🚀 Publish to Vercel'}
+          </button>
+        </div>
+        {syncMsg && <p className={styles.successMsg}>{syncMsg}</p>}
+        {publishMsg && (
+          <p className={publishMsg.includes('failed') ? styles.errorMsg : styles.successMsg}>
+            {publishMsg}
+          </p>
+        )}
+
+        {/* LoCG session section */}
+        <h3 className={styles.subTitle}>LoCG Session</h3>
+        <p className={styles.sectionDesc}>
+          If artist covers are missing, the LoCG session has expired. Either
+          close Chrome and click the button below (Chrome opens, log in, session
+          saves automatically), or paste cookies manually from DevTools.
         </p>
         <div className={styles.syncRow}>
           <button
@@ -219,33 +278,72 @@ export default function Settings() {
             onClick={handleLocgLogin}
             disabled={loggingIn || syncing || publishing}
           >
-            {loggingIn ? '🔑 Chrome opening…' : '🔑 Refresh LoCG Session'}
+            {loggingIn ? '🔑 Chrome opening…' : '🔑 Auto-refresh (close Chrome first)'}
           </button>
           <button
             className={styles.btnSecondary}
-            onClick={handleSync}
-            disabled={syncing || loggingIn || publishing}
+            onClick={() => setShowPasteForm(f => !f)}
           >
-            {syncing ? '🔄 Syncing…' : '🔄 Sync Now'}
-          </button>
-          <button
-            className={styles.btnPrimary}
-            onClick={handlePublish}
-            disabled={publishing || syncing || loggingIn}
-          >
-            {publishing ? '🚀 Publishing…' : '🚀 Publish to Vercel'}
+            📋 Paste Cookies Manually
           </button>
         </div>
         {loginMsg && (
-          <p className={loginMsg.includes('failed') || loginMsg.includes('timed') ? styles.errorMsg : styles.successMsg}>
+          <p className={loginMsg.includes('failed') || loginMsg.includes('timed') || loginMsg.includes('already') ? styles.errorMsg : styles.successMsg}>
             {loginMsg}
           </p>
         )}
-        {syncMsg && <p className={styles.successMsg}>{syncMsg}</p>}
-        {publishMsg && (
-          <p className={publishMsg.includes('failed') ? styles.errorMsg : styles.successMsg}>
-            {publishMsg}
+        {importMsg && (
+          <p className={importMsg.includes('Failed') ? styles.errorMsg : styles.successMsg}>
+            {importMsg}
           </p>
+        )}
+
+        {showPasteForm && (
+          <form onSubmit={handleImportSession} className={styles.pasteForm}>
+            <p className={styles.hint}>
+              1. Open <strong>leagueofcomicgeeks.com</strong> in Chrome while logged in<br />
+              2. Press <kbd>F12</kbd> → <strong>Application</strong> tab → <strong>Cookies</strong> → <strong>https://leagueofcomicgeeks.com</strong><br />
+              3. Find <code>ci_session</code> and <code>cf_clearance</code>, copy each Value below
+            </p>
+            <div className={styles.field}>
+              <label className={styles.label}><code>ci_session</code> value</label>
+              <input
+                type="text"
+                className={styles.input}
+                placeholder="Paste ci_session value…"
+                value={ciSession}
+                onChange={e => setCiSession(e.target.value)}
+                required
+              />
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label}><code>cf_clearance</code> value</label>
+              <input
+                type="text"
+                className={styles.input}
+                placeholder="Paste cf_clearance value…"
+                value={cfClearance}
+                onChange={e => setCfClearance(e.target.value)}
+                required
+              />
+            </div>
+            <div className={styles.formActions}>
+              <button
+                type="submit"
+                className={styles.btnPrimary}
+                disabled={importingSession || !ciSession.trim() || !cfClearance.trim()}
+              >
+                {importingSession ? 'Saving…' : 'Save Session'}
+              </button>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={() => setShowPasteForm(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         )}
       </section>
 

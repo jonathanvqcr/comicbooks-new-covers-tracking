@@ -1,6 +1,7 @@
 import os
 import subprocess
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import List
@@ -93,7 +94,6 @@ def locg_login():
     """
     Open a headed real Chrome browser so the user can log into LoCG manually.
     Waits up to 5 minutes for a successful login, then saves the session to disk.
-    Uses system Chrome (not Playwright Chromium) to avoid Cloudflare bot detection.
     """
     import asyncio
     from backend.locg.browser import capture_locg_session
@@ -102,9 +102,62 @@ def locg_login():
         success = loop.run_until_complete(capture_locg_session(timeout_seconds=300))
         if success:
             return {"message": "LoCG session captured — syncs will now reuse this session"}
-        raise HTTPException(status_code=408, detail="Timed out waiting for login (5 min). Try again.")
+        raise HTTPException(
+            status_code=408,
+            detail="Chrome is already open or login timed out. Close Chrome and try again, or paste cookies manually below.",
+        )
     finally:
         loop.close()
+
+
+class SetSessionRequest(BaseModel):
+    ci_session: str
+    cf_clearance: str
+
+
+@router.post("/admin/set-session")
+def set_session(body: SetSessionRequest):
+    """
+    Accept ci_session and cf_clearance cookie values pasted from the user's browser
+    and write them to the saved session file so syncs can reuse them.
+    """
+    import json, time, math
+    from backend.locg.browser import _SESSION_PATH
+
+    # One year from now as UNIX timestamp (cookies expire in browser anyway)
+    expires = math.floor(time.time()) + 365 * 24 * 3600
+
+    session = {
+        "cookies": [
+            {
+                "name": "ci_session",
+                "value": body.ci_session.strip(),
+                "domain": ".leagueofcomicgeeks.com",
+                "path": "/",
+                "expires": expires,
+                "httpOnly": True,
+                "secure": True,
+                "sameSite": "Lax",
+            },
+            {
+                "name": "cf_clearance",
+                "value": body.cf_clearance.strip(),
+                "domain": ".leagueofcomicgeeks.com",
+                "path": "/",
+                "expires": expires,
+                "httpOnly": True,
+                "secure": True,
+                "sameSite": "None",
+            },
+        ],
+        "origins": [],
+    }
+
+    os.makedirs(os.path.dirname(_SESSION_PATH), exist_ok=True)
+    with open(_SESSION_PATH, "w") as f:
+        json.dump(session, f, indent=2)
+
+    return {"message": "Session saved — run a sync to verify it works"}
 
 
 @router.get("/admin/sync-log", response_model=List[SyncLogRead])

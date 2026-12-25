@@ -87,6 +87,8 @@ export const api = {
   syncReprints: () => post<SyncNowResponse>('/admin/sync-now/reprints'),
   syncArtists: () => post<SyncNowResponse>('/admin/sync-now/artists'),
   locgLogin: () => post<{ message: string }>('/admin/locg-login'),
+  setSession: (ci_session: string, cf_clearance: string) =>
+    post<{ message: string }>('/admin/set-session', { ci_session, cf_clearance }),
   publishToVercel: () => post<SyncNowResponse>('/admin/publish'),
   getSyncLogs: (): Promise<SyncLogRead[]> =>
     isStatic()
