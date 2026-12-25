@@ -16,7 +16,7 @@ const FORCE_STATIC = import.meta.env.VITE_STATIC_MODE === 'true'
 
 function isStatic(): boolean {
   if (FORCE_STATIC) return true
-  return localStorage.getItem('comictracker_admin') !== 'on'
+  return localStorage.getItem('comictracker_admin') === 'off'
 }
 
 async function get<T>(path: string): Promise<T> {

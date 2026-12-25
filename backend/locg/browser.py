@@ -96,33 +96,21 @@ async def _make_browser_context(playwright, headless: bool = True) -> tuple:
 async def _login_to_locg(page: Page, context: BrowserContext) -> bool:
     """
     Log in to LoCG using LOCG_USERNAME / LOCG_PASSWORD.
-    If a saved session exists (loaded into context), checks whether it is still
-    valid first and skips the login form if so. On a fresh successful login the
-    session is saved to disk so future runs can skip Cloudflare's bot check.
+    If a saved session exists (loaded into context), trusts it without an
+    extra navigation — that extra check was itself hitting Cloudflare and
+    producing false negatives.  The caller detects Cloudflare on the actual
+    target page and falls back as needed.
     Returns True if logged in, False otherwise.
     Credentials are never hardcoded.
     """
-    # ── Check if the saved session is still valid ──
+    # ── Trust saved session without a CF-triggering session-check navigation ──
     if os.path.exists(_SESSION_PATH):
-        try:
-            await page.goto(f"{BASE_URL}/people/me", wait_until="domcontentloaded", timeout=15_000)
-            # Cloudflare challenge pages redirect to the original URL but append
-            # __cf_chl_rt_tk=... query params. When Cloudflare is blocking headless
-            # requests, trying to navigate onward (login form, artist page) crashes
-            # the renderer — so return False immediately here without further navigation.
-            cf_challenged = "__cf_chl" in page.url
-            if "/login" not in page.url and not cf_challenged:
-                logger.info("LoCG: saved session is valid (at %s)", page.url)
-                return True
-            if cf_challenged:
-                logger.warning(
-                    "LoCG: Cloudflare is blocking headless requests — "
-                    "session refresh needed; use POST /api/admin/locg-login"
-                )
-                return False
-            logger.info("LoCG: saved session expired — will attempt re-login")
-        except Exception as exc:
-            logger.debug("LoCG session-check failed: %s", exc)
+        import time as _time
+        age_hours = (_time.time() - os.path.getmtime(_SESSION_PATH)) / 3600
+        if age_hours < 24:
+            logger.info("LoCG: using saved session (%.1fh old) — trusting without page check", age_hours)
+            return True
+        logger.info("LoCG: session file is %.1fh old — will re-login", age_hours)
 
     username = os.environ.get("LOCG_USERNAME", "").strip()
     password = os.environ.get("LOCG_PASSWORD", "").strip()
