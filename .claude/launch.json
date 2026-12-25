@@ -2,6 +2,17 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "backend-dev",
+      "runtimeExecutable": "/Users/jonathanvelasquez/Code/comicbooks-new-covers-tracking/backend/.venv/bin/uvicorn",
+      "runtimeArgs": ["backend.main:app", "--reload", "--port", "8000"],
+      "cwd": "/Users/jonathanvelasquez/Code/comicbooks-new-covers-tracking",
+      "port": 8000,
+      "autoPort": false,
+      "env": {
+        "DYLD_LIBRARY_PATH": "/opt/homebrew/lib"
+      }
+    },
+    {
       "name": "frontend-dev",
       "runtimeExecutable": "/Users/jonathanvelasquez/.nvm/versions/node/v22.12.0/bin/npm",
       "runtimeArgs": ["run", "dev"],
