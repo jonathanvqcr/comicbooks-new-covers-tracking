@@ -947,6 +947,13 @@ def _phase_artists(db: Session, artist_configs: list[dict], totals: dict, errors
             scraped_locg_ids = set(_grouped.keys()) | {
                 i.get("locg_issue_id") for i in _ungrouped if i.get("locg_issue_id")
             }
+            # Skip cleanup entirely if the scrape returned nothing — an empty set
+            # means the sync failed (login blocked, timeout, etc.), not that the
+            # artist genuinely has no upcoming covers. Deleting against an empty
+            # set would wipe every future cover link.
+            if not scraped_locg_ids:
+                logger.info("    Skipping stale cleanup for %s — scrape returned 0 issues", artist.name)
+                continue
             today_date = date.today()
             future_links = (
                 db.query(CoverArtist)
@@ -1022,6 +1029,14 @@ def sync_releases() -> dict:
         logger.info("Sync complete: status=%s fetched=%d inserted=%d errors=%d",
                     status, totals["fetched"], totals["inserted"], len(errors))
 
+        if errors:
+            db.add(Notification(
+                type="SYNC_ERROR",
+                title=f"Sync finished with {len(errors)} error(s)",
+                body="; ".join(errors[:5]),
+            ))
+            db.commit()
+
         # ── Run alert pipeline ──
         _run_alert_pipeline(db)
 
@@ -1092,6 +1107,14 @@ def _run_phase_job(job_name: str, phase_fn, watchlist_key: str) -> dict:
 
         logger.info("%s complete: status=%s fetched=%d inserted=%d errors=%d",
                     job_name, status, totals["fetched"], totals["inserted"], len(errors))
+
+        if errors:
+            db.add(Notification(
+                type="SYNC_ERROR",
+                title=f"{job_name} finished with {len(errors)} error(s)",
+                body="; ".join(errors[:5]),
+            ))
+            db.commit()
 
         _run_alert_pipeline(db)
 

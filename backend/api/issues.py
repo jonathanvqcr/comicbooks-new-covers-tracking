@@ -198,7 +198,9 @@ def get_foc_export(db: Session = Depends(get_db)):
 
 @router.get("/issues/reprints", response_model=List[FocExportRow])
 def get_reprints(db: Session = Depends(get_db)):
-    """One row per (issue, reprint_date) with all variant covers combined."""
+    """One row per (issue, reprint_date) with all variant covers combined.
+    Only shows reprints whose reprint_date (or FOC date) is today or in the future."""
+    today = date.today()
     alerts = (
         db.query(Notification)
         .join(Notification.issue)
@@ -206,6 +208,10 @@ def get_reprints(db: Session = Depends(get_db)):
         .filter(
             Notification.type == "REPRINT_ALERT",
             Series.is_followed == True,
+            or_(
+                Notification.reprint_date >= today,
+                and_(Notification.reprint_date == None, Issue.foc_date >= today),
+            ),
         )
         .order_by(Notification.reprint_date.asc().nullslast(), Issue.release_date.asc().nullslast())
         .all()

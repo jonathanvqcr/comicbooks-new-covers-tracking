@@ -31,6 +31,12 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://leagueofcomicgeeks.com"
 
+# Saved Playwright storage state (cookies + localStorage) so login survives restarts.
+_SESSION_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "data", "locg_session.json",
+)
+
 # Realistic Chrome User-Agent matching what their own frontend sends
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -45,16 +51,19 @@ NAV_DELAY = 2.0  # seconds between page navigations (politeness)
 # Browser context factory
 # ---------------------------------------------------------------------------
 
-async def _make_browser_context(playwright) -> tuple:
-    """Launch headless Chromium and return (browser, context)."""
+async def _make_browser_context(playwright, headless: bool = True) -> tuple:
+    """Launch Chromium and return (browser, context). Loads saved session if available."""
     browser = await playwright.chromium.launch(
-        headless=True,
+        headless=headless,
         args=[
             "--no-sandbox",
             "--disable-dev-shm-usage",
             "--disable-blink-features=AutomationControlled",
         ],
     )
+    storage_state = _SESSION_PATH if os.path.exists(_SESSION_PATH) else None
+    if storage_state:
+        logger.info("Loading saved LoCG session from %s", storage_state)
     context = await browser.new_context(
         user_agent=USER_AGENT,
         viewport={"width": 1280, "height": 900},
@@ -65,6 +74,7 @@ async def _make_browser_context(playwright) -> tuple:
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "DNT": "1",
         },
+        storage_state=storage_state,
     )
     # Hide webdriver fingerprint
     await context.add_init_script(
@@ -77,14 +87,26 @@ async def _make_browser_context(playwright) -> tuple:
 # LoCG authentication
 # ---------------------------------------------------------------------------
 
-async def _login_to_locg(page: Page) -> bool:
+async def _login_to_locg(page: Page, context: BrowserContext) -> bool:
     """
     Log in to LoCG using LOCG_USERNAME / LOCG_PASSWORD.
-    Reads from os.environ first, then falls back to the Pydantic settings object
-    (which reads from the .env file via BaseSettings).
-    Returns True if login succeeded, False if credentials missing or login failed.
+    If a saved session exists (loaded into context), checks whether it is still
+    valid first and skips the login form if so. On a fresh successful login the
+    session is saved to disk so future runs can skip Cloudflare's bot check.
+    Returns True if logged in, False otherwise.
     Credentials are never hardcoded.
     """
+    # ── Check if the saved session is still valid ──
+    if os.path.exists(_SESSION_PATH):
+        try:
+            await page.goto(f"{BASE_URL}/people/me", wait_until="domcontentloaded", timeout=15_000)
+            if "/login" not in page.url:
+                logger.info("LoCG: saved session is valid (at %s)", page.url)
+                return True
+            logger.info("LoCG: saved session expired — will attempt re-login")
+        except Exception as exc:
+            logger.debug("LoCG session-check failed: %s", exc)
+
     username = os.environ.get("LOCG_USERNAME", "").strip()
     password = os.environ.get("LOCG_PASSWORD", "").strip()
     # Pydantic's BaseSettings reads .env into settings fields but does NOT inject
@@ -114,14 +136,15 @@ async def _login_to_locg(page: Page) -> bool:
         await page.wait_for_load_state("domcontentloaded")
         await asyncio.sleep(2)
 
-        # Confirm login: logged-in pages show a logout link or user nav
-        logged_in = await page.evaluate(
-            "() => !!document.querySelector('a[href*=\"/logout\"], a[href*=\"/profile/\"], .user-nav, #user-menu')"
-        )
+        current_url = page.url
+        logged_in = "/login" not in current_url
         if logged_in:
-            logger.info("LoCG login successful")
+            logger.info("LoCG login successful (redirected to %s)", current_url)
+            os.makedirs(os.path.dirname(_SESSION_PATH), exist_ok=True)
+            await context.storage_state(path=_SESSION_PATH)
+            logger.info("LoCG session saved to %s", _SESSION_PATH)
         else:
-            logger.warning("LoCG login may have failed (no logged-in indicator found)")
+            logger.warning("LoCG login may have failed (still on %s) — Cloudflare may be blocking headless login; use POST /api/admin/locg-login to log in via a real browser", current_url)
         return logged_in
     except Exception as exc:
         logger.warning("LoCG login error: %s", exc)
@@ -804,7 +827,7 @@ async def get_artist_upcoming_issues(artist_url: str) -> list[dict]:
             page = await context.new_page()
 
             # ── Attempt login ──
-            logged_in = await _login_to_locg(page)
+            logged_in = await _login_to_locg(page, context)
 
             if logged_in:
                 # ── Navigate to artist /comics page ──
@@ -1032,10 +1055,9 @@ async def get_artist_upcoming_issues(artist_url: str) -> list[dict]:
             # ── Fallback: public profile page ──
             logger.info("Fetching artist profile page (public): %s", profile_url)
             try:
-                await page.goto(profile_url, wait_until="networkidle", timeout=30_000)
-            except Exception as exc:
-                logger.warning("networkidle timeout on profile page: %s", exc)
                 await page.goto(profile_url, wait_until="domcontentloaded", timeout=20_000)
+            except Exception as exc:
+                logger.warning("domcontentloaded timeout on profile page: %s", exc)
             await asyncio.sleep(NAV_DELAY)
 
             raw_issues = await page.evaluate("""
@@ -1374,3 +1396,34 @@ async def search_upcoming_reprints(series_name: str, date_str: Optional[str] = N
 
     logger.info("Found %d unique issues for reprint search: series=%r date=%s", len(results), series_name, date_str)
     return results
+
+
+async def capture_locg_session(timeout_seconds: int = 120) -> bool:
+    """
+    Open a headed (visible) Chromium browser so the user can log into LoCG manually,
+    bypassing Cloudflare's bot detection. Waits up to timeout_seconds for a successful
+    login, then saves the session to disk.
+
+    Returns True if the session was captured, False if it timed out.
+    """
+    logger.info("Opening headed browser for manual LoCG login (timeout=%ds)", timeout_seconds)
+    async with async_playwright() as pw:
+        browser, context = await _make_browser_context(pw, headless=False)
+        try:
+            page = await context.new_page()
+            await page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded", timeout=20_000)
+            for _ in range(timeout_seconds):
+                await asyncio.sleep(1)
+                try:
+                    if "/login" not in page.url:
+                        os.makedirs(os.path.dirname(_SESSION_PATH), exist_ok=True)
+                        await context.storage_state(path=_SESSION_PATH)
+                        logger.info("LoCG session captured and saved to %s", _SESSION_PATH)
+                        return True
+                except Exception:
+                    pass
+            logger.warning("capture_locg_session timed out after %ds", timeout_seconds)
+            return False
+        finally:
+            await context.close()
+            await browser.close()

@@ -88,6 +88,25 @@ def publish_to_vercel():
         raise HTTPException(status_code=504, detail="Publish timed out")
 
 
+@router.post("/admin/locg-login")
+def locg_login():
+    """
+    Open a headed (visible) Chromium browser so the user can log into LoCG manually.
+    Waits up to 2 minutes for a successful login, then saves the session to disk.
+    Required when Cloudflare blocks headless login attempts.
+    """
+    import asyncio
+    from backend.locg.browser import capture_locg_session
+    loop = asyncio.new_event_loop()
+    try:
+        success = loop.run_until_complete(capture_locg_session(timeout_seconds=120))
+        if success:
+            return {"message": "LoCG session captured — syncs will now reuse this session"}
+        raise HTTPException(status_code=408, detail="Timed out waiting for login (2 min). Try again.")
+    finally:
+        loop.close()
+
+
 @router.get("/admin/sync-log", response_model=List[SyncLogRead])
 def get_sync_log(db: Session = Depends(get_db)):
     return (
