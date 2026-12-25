@@ -12,7 +12,10 @@ const AdminContext = createContext<AdminContextType>({ isAdmin: false })
 export function AdminProvider({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
     if (FORCE_STATIC) return false
-    return localStorage.getItem(STORAGE_KEY) === 'on'
+    // Default to admin when running locally (backend present); only Vercel
+    // static deploys need the gate.
+    if (localStorage.getItem(STORAGE_KEY) !== 'off') return true
+    return false
   })
 
   useEffect(() => {
@@ -22,10 +25,10 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
     const value = params.get('admin')
     if (value === 'on') {
-      localStorage.setItem(STORAGE_KEY, 'on')
+      localStorage.removeItem(STORAGE_KEY)
       setIsAdmin(true)
     } else if (value === 'off') {
-      localStorage.removeItem(STORAGE_KEY)
+      localStorage.setItem(STORAGE_KEY, 'off')
       setIsAdmin(false)
     }
 

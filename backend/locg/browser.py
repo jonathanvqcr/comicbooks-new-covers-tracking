@@ -1408,32 +1408,62 @@ async def search_upcoming_reprints(series_name: str, date_str: Optional[str] = N
     return results
 
 
-async def capture_locg_session(timeout_seconds: int = 120) -> bool:
+async def capture_locg_session(timeout_seconds: int = 300) -> bool:
     """
-    Open a headed (visible) Chromium browser so the user can log into LoCG manually,
-    bypassing Cloudflare's bot detection. Waits up to timeout_seconds for a successful
-    login, then saves the session to disk.
+    Launch Chrome natively (no Playwright automation flags) and connect via CDP.
+    Chrome starts with zero automation fingerprints so Cloudflare doesn't loop.
+    User logs in normally; we capture cookies once they land off /login.
+    """
+    import tempfile, shutil, subprocess, time
 
-    Returns True if the session was captured, False if it timed out.
-    """
-    logger.info("Opening headed browser for manual LoCG login (timeout=%ds)", timeout_seconds)
+    tmp_profile = tempfile.mkdtemp(prefix="locg_chrome_")
+    chrome_bin = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    cdp_port = 9333
+
+    logger.info("Launching native Chrome for LoCG login (CDP port %d)", cdp_port)
+    proc = subprocess.Popen(
+        [
+            chrome_bin,
+            f"--remote-debugging-port={cdp_port}",
+            f"--user-data-dir={tmp_profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            f"{BASE_URL}/login",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    # Give Chrome time to start and open the debugging port
+    await asyncio.sleep(3)
+
     async with async_playwright() as pw:
-        browser, context = await _make_browser_context(pw, headless=False)
+        browser = None
         try:
-            page = await context.new_page()
-            await page.goto(f"{BASE_URL}/login", wait_until="domcontentloaded", timeout=20_000)
-            for _ in range(timeout_seconds):
+            browser = await pw.chromium.connect_over_cdp(f"http://localhost:{cdp_port}")
+            ctx = browser.contexts[0] if browser.contexts else await browser.new_context()
+            page = ctx.pages[0] if ctx.pages else await ctx.new_page()
+
+            logger.info("Connected to Chrome — waiting for user to log in at %s/login", BASE_URL)
+            deadline = time.monotonic() + timeout_seconds
+            while time.monotonic() < deadline:
                 await asyncio.sleep(1)
                 try:
-                    if "/login" not in page.url:
+                    url = page.url
+                    if url.startswith("http") and "/login" not in url and "__cf_chl" not in url:
                         os.makedirs(os.path.dirname(_SESSION_PATH), exist_ok=True)
-                        await context.storage_state(path=_SESSION_PATH)
-                        logger.info("LoCG session captured and saved to %s", _SESSION_PATH)
+                        await ctx.storage_state(path=_SESSION_PATH)
+                        logger.info("LoCG session captured → %s", _SESSION_PATH)
                         return True
                 except Exception:
                     pass
+
             logger.warning("capture_locg_session timed out after %ds", timeout_seconds)
             return False
         finally:
-            await context.close()
-            await browser.close()
+            try:
+                if browser:
+                    await browser.close()
+            except Exception:
+                pass
+            proc.terminate()
+            shutil.rmtree(tmp_profile, ignore_errors=True)

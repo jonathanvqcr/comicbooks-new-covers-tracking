@@ -29,6 +29,8 @@ export default function Settings() {
   const [saveMsg, setSaveMsg] = useState('')
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
+  const [loggingIn, setLoggingIn] = useState(false)
+  const [loginMsg, setLoginMsg] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [publishMsg, setPublishMsg] = useState('')
 
@@ -70,6 +72,21 @@ export default function Settings() {
       setPublishMsg('Publish failed')
     } finally {
       setPublishing(false)
+    }
+  }
+
+  async function handleLocgLogin() {
+    setLoggingIn(true)
+    setLoginMsg('Chrome opening — log in to LoCG, then come back here…')
+    try {
+      const r = await api.locgLogin()
+      setLoginMsg(r.message)
+      setTimeout(() => setLoginMsg(''), 5000)
+    } catch {
+      setLoginMsg('Login failed or timed out — try again')
+      setTimeout(() => setLoginMsg(''), 5000)
+    } finally {
+      setLoggingIn(false)
     }
   }
 
@@ -193,32 +210,43 @@ export default function Settings() {
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Data Sync</h2>
         <p className={styles.sectionDesc}>
-          LoCG data syncs automatically every Monday at 7am. Edit{' '}
-          <code className={styles.code}>config/watchlist.yaml</code> to
-          add/remove series and artists.
+          LoCG data syncs automatically every Monday at 7am. If artist covers
+          are missing, refresh the LoCG session first, then sync.
         </p>
         <div className={styles.syncRow}>
           <button
             className={styles.btnSecondary}
+            onClick={handleLocgLogin}
+            disabled={loggingIn || syncing || publishing}
+          >
+            {loggingIn ? '🔑 Chrome opening…' : '🔑 Refresh LoCG Session'}
+          </button>
+          <button
+            className={styles.btnSecondary}
             onClick={handleSync}
-            disabled={syncing || publishing}
+            disabled={syncing || loggingIn || publishing}
           >
             {syncing ? '🔄 Syncing…' : '🔄 Sync Now'}
           </button>
           <button
             className={styles.btnPrimary}
             onClick={handlePublish}
-            disabled={publishing || syncing}
+            disabled={publishing || syncing || loggingIn}
           >
             {publishing ? '🚀 Publishing…' : '🚀 Publish to Vercel'}
           </button>
-          {syncMsg && <span className={styles.successMsg}>{syncMsg}</span>}
-          {publishMsg && (
-            <span className={publishMsg.includes('failed') ? styles.errorMsg : styles.successMsg}>
-              {publishMsg}
-            </span>
-          )}
         </div>
+        {loginMsg && (
+          <p className={loginMsg.includes('failed') || loginMsg.includes('timed') ? styles.errorMsg : styles.successMsg}>
+            {loginMsg}
+          </p>
+        )}
+        {syncMsg && <p className={styles.successMsg}>{syncMsg}</p>}
+        {publishMsg && (
+          <p className={publishMsg.includes('failed') ? styles.errorMsg : styles.successMsg}>
+            {publishMsg}
+          </p>
+        )}
       </section>
 
       {/* Sync log */}
