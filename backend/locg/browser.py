@@ -434,7 +434,7 @@ async def _scrape_issue_detail_from_html(page: Page) -> dict:
             document.querySelectorAll('a[href*="/comics/series/"]').forEach(a => {
                 const href = a.href;
                 if (href.includes('submit-new-issue') || href.includes('?') || href.includes('/submit')) return;
-                const txt = a.textContent.trim().replace(/\s*\(\d{4}[^)]*\)\s*$/, '').trim();
+                const txt = a.textContent.trim().replace(/\\s*\\(\\d{4}[^)]*\\)\\s*$/, '').trim();
                 if (!txt || txt.toLowerCase() === 'series' || txt.toLowerCase() === 'add') return;
                 seriesCandidates.push({ el: a, txt });
             });
@@ -448,7 +448,7 @@ async def _scrape_issue_detail_from_html(page: Page) -> dict:
             }
             if (seriesLink) {
                 // Strip trailing year range like " (2025 - Present)" from series name
-                result.series_name = seriesLink.textContent.trim().replace(/\s*\(\d{4}[^)]*\)\s*$/, '').trim();
+                result.series_name = seriesLink.textContent.trim().replace(/\\s*\\(\\d{4}[^)]*\\)\\s*$/, '').trim();
                 result.series_url = seriesLink.href.split('?')[0];
                 const sMatch = seriesLink.href.match(/\\/comics\\/series\\/(\\d+)/);
                 if (sMatch) result.locg_series_id = sMatch[1];
