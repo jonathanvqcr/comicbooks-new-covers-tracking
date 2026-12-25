@@ -106,9 +106,20 @@ async def _login_to_locg(page: Page, context: BrowserContext) -> bool:
     if os.path.exists(_SESSION_PATH):
         try:
             await page.goto(f"{BASE_URL}/people/me", wait_until="domcontentloaded", timeout=15_000)
-            if "/login" not in page.url:
+            # Cloudflare challenge pages redirect to the original URL but append
+            # __cf_chl_rt_tk=... query params. When Cloudflare is blocking headless
+            # requests, trying to navigate onward (login form, artist page) crashes
+            # the renderer — so return False immediately here without further navigation.
+            cf_challenged = "__cf_chl" in page.url
+            if "/login" not in page.url and not cf_challenged:
                 logger.info("LoCG: saved session is valid (at %s)", page.url)
                 return True
+            if cf_challenged:
+                logger.warning(
+                    "LoCG: Cloudflare is blocking headless requests — "
+                    "session refresh needed; use POST /api/admin/locg-login"
+                )
+                return False
             logger.info("LoCG: saved session expired — will attempt re-login")
         except Exception as exc:
             logger.debug("LoCG session-check failed: %s", exc)
@@ -552,11 +563,7 @@ async def search_series(query: str) -> list[dict]:
             # Navigate to the search page
             search_url = f"{BASE_URL}/comics/search?query={quote_plus(query)}"
             logger.info("Searching LoCG: %s", search_url)
-            try:
-                await page.goto(search_url, wait_until="networkidle", timeout=30_000)
-            except Exception as exc:
-                logger.warning("networkidle timeout on search, trying domcontentloaded: %s", exc)
-                await page.goto(search_url, wait_until="domcontentloaded", timeout=20_000)
+            await page.goto(search_url, wait_until="domcontentloaded", timeout=30_000)
 
             await asyncio.sleep(NAV_DELAY)
 
@@ -647,11 +654,7 @@ async def get_series_issues(series_url: str) -> list[dict]:
             )
 
             logger.info("Fetching series page: %s", series_url)
-            try:
-                await page.goto(series_url, wait_until="networkidle", timeout=30_000)
-            except Exception as exc:
-                logger.warning("networkidle timeout on series page: %s", exc)
-                await page.goto(series_url, wait_until="domcontentloaded", timeout=20_000)
+            await page.goto(series_url, wait_until="domcontentloaded", timeout=30_000)
 
             await asyncio.sleep(NAV_DELAY)
 
@@ -837,15 +840,20 @@ async def get_artist_upcoming_issues(artist_url: str) -> list[dict]:
 
             if logged_in:
                 # ── Navigate to artist /comics page ──
+                # LoCG has persistent WebSocket connections — networkidle never fires.
+                # Using domcontentloaded + sleep avoids a 30s hang that leaves the page
+                # in an unstable state and crashes the renderer on any retry.
                 comics_url = profile_url.rstrip("/") + "/comics"
                 logger.info("Navigating to artist /comics page: %s", comics_url)
-                try:
-                    await page.goto(comics_url, wait_until="networkidle", timeout=30_000)
-                except Exception:
-                    await page.goto(comics_url, wait_until="domcontentloaded", timeout=20_000)
-                await asyncio.sleep(NAV_DELAY)
+                await page.goto(comics_url, wait_until="domcontentloaded", timeout=30_000)
+                await asyncio.sleep(NAV_DELAY + 2)
 
-                if "restricted" in (await page.title()).lower():
+                page_title = (await page.title()).lower()
+                cf_blocked = "__cf_chl" in page.url or "just a moment" in page_title or "attention required" in page_title
+                if cf_blocked:
+                    logger.warning("Cloudflare challenge on /comics page — will fall back to public profile")
+                    logged_in = False
+                elif "restricted" in page_title:
                     logger.warning("/comics page restricted even after login — falling back")
                     logged_in = False
 
@@ -864,11 +872,11 @@ async def get_artist_upcoming_issues(artist_url: str) -> list[dict]:
 
                 # ── Apply date filter by typing like a real user ──
                 # 1. Open filter panel
-                await page.click(".show-filters")
+                await page.click(".show-filters", timeout=8_000)
                 await asyncio.sleep(1)
 
                 # 2. Expand the Release Date section
-                await page.click("text=RELEASE DATE")
+                await page.click("text=RELEASE DATE", timeout=8_000)
                 await asyncio.sleep(1)
 
                 # 3. Type into the date inputs directly
@@ -900,7 +908,7 @@ async def get_artist_upcoming_issues(artist_url: str) -> list[dict]:
                 logger.info("Date filter inputs: from=%r to=%r", from_val, to_val)
 
                 # 5. Close the filter panel
-                await page.click(".show-filters")
+                await page.click(".show-filters", timeout=8_000)
                 await asyncio.sleep(1)
 
                 # 6. Scroll to load all items. LoCG lazy-renders as the user scrolls.
@@ -1143,11 +1151,7 @@ async def get_issue_detail(issue_url: str) -> dict:
             )
 
             logger.info("Fetching issue page: %s", issue_url)
-            try:
-                await page.goto(issue_url, wait_until="networkidle", timeout=10_000)
-            except Exception as exc:
-                logger.warning("networkidle timeout on issue page: %s", exc)
-                await page.goto(issue_url, wait_until="domcontentloaded", timeout=15_000)
+            await page.goto(issue_url, wait_until="domcontentloaded", timeout=15_000)
 
             await asyncio.sleep(NAV_DELAY)
 
